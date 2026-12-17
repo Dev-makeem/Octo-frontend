@@ -78,19 +78,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ## Configuration
 
-Copy `.env.example` to `.env.local` and point it at your backend:
+Copy `.env.example` to `.env.local` for local development.
 
-```bash
-cp .env.example .env.local
-# NEXT_PUBLIC_OCTO_API_URL=http://localhost:8080   (local) or your deployed API origin
-```
+| Variable | Read when | Purpose and default | Example |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_OCTO_API_URL` | Build | Backend API origin. Defaults to `http://localhost:8080` locally. Production requires an HTTPS URL. | `https://api.example.com` |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | Build | Chooses the network, explorer and USDC issuer. Defaults to `testnet` locally. Set `testnet` or `mainnet` explicitly in production. | `testnet` |
+| `CSP_REPORT_ENDPOINT` | Runtime | Absolute HTTP(S) URL for CSP violation reports. Reporting is off when the URL is missing or invalid. | `https://api.example.com/csp-report` |
+| `OCTO_DEPLOY_ENV` | Runtime | Overrides the HSTS policy for `production`, `preview`, `staging` or `development`. Defaults to `VERCEL_ENV`. | `staging` |
+| `VERCEL_ENV` | Runtime | Vercel supplies the deployment environment. Missing or unknown values in production builds fall back to the preview policy. | `preview` |
 
-> **Note:** `NEXT_PUBLIC_OCTO_API_URL` is **inlined at build time** by Next.js, not read at
-> runtime. Changing it requires a rebuild/redeploy. On Vercel, set it in the project's
-> Environment Variables and redeploy — editing it without a new build has no effect.
+Next.js inlines the two `NEXT_PUBLIC_*` values. Rebuild and redeploy after changing them.
+The local development server always uses the development HSTS policy.
 
 ## Deploy
 
-Deploys to **Vercel** (zero-config Next.js). Set `NEXT_PUBLIC_OCTO_API_URL` to the deployed API
-origin in the Vercel project settings. Make sure that origin is included in the backend's
-`CORS_ALLOWED_ORIGINS` allowlist.
+For **Vercel**, set both public variables in the project settings before building.
+See [Configuration](#configuration) for the required values and optional runtime settings.
+Include the frontend origin in the backend's `CORS_ALLOWED_ORIGINS` allowlist.
