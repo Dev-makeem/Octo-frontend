@@ -13,6 +13,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { Modal } from "@/components/dashboard/Modal";
 import { API_URL, errorMessage } from "@/lib/api";
 import { Code } from "@/components/docs/DocsUI";
+import { SecretInput } from "@/components/SecretInput";
 import { toast } from "sonner";
 
 import { WalletPageShell } from "@/components/dashboard/WalletPageShell";
@@ -298,13 +299,11 @@ function RegenerateKeyModal({
           Type <span className="font-mono text-burgundy-bright">{walletName}</span> to
           confirm
         </label>
-        <input
+        <SecretInput
           id="regen-confirm"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           autoFocus
-          autoComplete="off"
-          spellCheck={false}
           className="mt-2 w-full rounded-lg border border-border bg-surface-sunken px-3 py-2 text-sm text-foreground focus:border-burgundy-bright focus:outline-none"
         />
         <div className="mt-6 flex justify-end gap-3">

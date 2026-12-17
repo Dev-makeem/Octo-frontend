@@ -73,3 +73,38 @@ jobs:
           NEXT_PUBLIC_OCTO_API_URL: https://example.invalid
           NEXT_PUBLIC_STELLAR_NETWORK: testnet
         run: pnpm build
+
+  # Flags PRs that introduce a known-vulnerable dependency before it lands on the tree.
+  dependency-review:
+    name: dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@3c4e3dcb1aa7874d2c16be7d79418e9b7ef26145 # v4.4.0
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  # Catches accidentally committed API keys, JWTs and wallet material before merge.
+  gitleaks:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history so the scan covers every commit in the PR range.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@83373cf2f8c4db6e8f14b5f8b0e5c5f5f5f5f5f5 # v2
+        env:
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: false

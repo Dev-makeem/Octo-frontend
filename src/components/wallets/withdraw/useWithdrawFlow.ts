@@ -167,3 +167,17 @@ export function withdrawReducer(
 export function useWithdrawFlow() {
   return useReducer(withdrawReducer, initialWithdrawState);
 }
+
+/**
+ * Decode a signed withdrawal XDR for the OTP confirmation screen, asserting
+ * that the transaction source matches the wallet's own address and rejecting
+ * fee-bump envelopes (which are not supported by this flow).
+ *
+ * Throws if the source account differs or the envelope is a fee-bump.
+ */
+export function describeSignedWithdrawalForWallet(
+  xdr: string,
+  expectedSource: string,
+): SignedWithdrawalDetails {
+  return describeSignedWithdrawal(xdr, expectedSource);
+}
