@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "@/components/dashboard/Modal";
+import { SecretInput } from "@/components/ui/SecretInput";
 import { unlockBackup, markPhraseConfirmed } from "@/lib/sdk";
 import { useSecretField } from "@/hooks/useSecretField";
 
@@ -166,7 +167,7 @@ function PasswordUnlockModal({
         Enter your wallet password to decrypt and reveal the recovery phrase.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-4">
-        <input
+        <SecretInput
           type="password"
           autoComplete="off"
           autoFocus
@@ -354,7 +355,7 @@ function PhraseCheckModal({
                 <label htmlFor={`cpw-${i}`} className="text-sm font-medium text-foreground">
                   Word #{i + 1}
                 </label>
-                <input
+                <SecretInput
                   id={`cpw-${i}`}
                   value={answers[i] ?? ""}
                   onChange={(e) => {
@@ -362,9 +363,6 @@ function PhraseCheckModal({
                     setWrong((w) => w.filter((x) => x !== i));
                   }}
                   autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
                   aria-invalid={invalid}
                   aria-describedby={invalid ? errorId : undefined}
                   className={`mt-1.5 w-full rounded-xl border bg-surface-raised px-4 py-3 text-sm text-foreground focus:outline-none ${

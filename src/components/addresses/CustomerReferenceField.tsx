@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/dashboard/Modal";
+import { AddressInput } from "@/components/ui/SecretInput";
 
 /** Max customer reference length (assumed to match the backend limit). */
 export const MAX_CUSTOMER_REF_LENGTH = 64;
@@ -29,7 +30,7 @@ export function NewAddressModal({
       >
         <div>
           <label className="text-xs text-muted">Customer reference (optional)</label>
-          <input
+          <AddressInput
             autoFocus
             value={ref}
             maxLength={MAX_CUSTOMER_REF_LENGTH}

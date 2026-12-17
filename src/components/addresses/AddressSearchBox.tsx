@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AddressInput } from "@/components/ui/AddressInput";
 
 /** Search input that reports the query after a short debounce (same delay as the audit page). */
 export function AddressSearchBox({ onChange }: { onChange: (query: string) => void }) {
@@ -12,7 +13,7 @@ export function AddressSearchBox({ onChange }: { onChange: (query: string) => vo
   }, [value, onChange]);
 
   return (
-    <input
+    <AddressInput
       type="search"
       value={value}
       onChange={(e) => setValue(e.target.value)}

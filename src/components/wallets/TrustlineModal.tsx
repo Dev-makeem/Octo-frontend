@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Modal } from "@/components/dashboard/Modal";
 import { useSecretField } from "@/lib/hooks/useSecretField";
+import { SecretInput } from "@/components/ui/SecretInput";
 import { explorerAccountUrl, explorerTxUrl, network } from "@/lib/network";
 import {
   unlockWallet,
@@ -215,9 +216,8 @@ export function TrustlineModal({
             <label htmlFor={passwordId} className="text-xs text-muted">
               Wallet password (to sign)
             </label>
-            <input
+            <SecretInput
               id={passwordId}
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Your encryption password"

@@ -1,3 +1,4 @@
-ignoredBuiltDependencies:
+minimumReleaseAge: 1440
+onlyBuiltDependencies:
   - sharp
   - unrs-resolver

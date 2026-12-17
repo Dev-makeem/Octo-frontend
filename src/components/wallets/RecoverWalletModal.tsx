@@ -13,6 +13,7 @@ import {
 } from "@/lib/sdk";
 import { assessPassword, PasswordStrengthMeter, MIN_PASSWORD_LENGTH, type PasswordAssessment } from "@/lib/passwordStrength";
 import { useSecretField } from "@/lib/useSecretField";
+import { SecretInput } from "@/components/ui/SecretInput";
 
 type Step = "phrase" | "password" | "done";
 
@@ -175,7 +176,7 @@ export function RecoverWalletModal({
           />
           <div>
             <label htmlFor={newPasswordId} className="text-xs text-muted">New wallet password</label>
-            <input
+            <SecretInput
               id={newPasswordId}
               type="password"
               value={newPassword}
@@ -197,7 +198,7 @@ export function RecoverWalletModal({
           </div>
           <div>
             <label htmlFor={confirmPasswordId} className="text-xs text-muted">Confirm password</label>
-            <input
+            <SecretInput
               id={confirmPasswordId}
               type="password"
               value={confirmPassword}
@@ -239,15 +240,13 @@ export function RecoverWalletModal({
       <form onSubmit={handlePhraseSubmit} className="mt-5 space-y-4">
         <div>
           <label htmlFor={phraseId} className="text-xs text-muted">Recovery phrase (12 words)</label>
-          <textarea
+          <SecretInput
+            as="textarea"
             id={phraseId}
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
             placeholder="word1 word2 word3 … word12"
             rows={3}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
             autoComplete="off"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
