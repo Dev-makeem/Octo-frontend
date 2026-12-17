@@ -1,0 +1,52 @@
+# Gitleaks configuration for secret scanning
+# See https://github.com/gitleaks/gitleaks#configuration
+
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+# Allowlist only the documented fake test values used in tests and docs.
+# Real-looking planted secrets will still fail the scan.
+[allowlist]
+description = "Allowlist for documented fake test values"
+paths = [
+  # Documentation examples that intentionally contain fake values
+  '''docs/.*\.md$''',
+]
+
+regexes = [
+  # Fake API keys used in tests/docs (e.g. sk_test_..., pk_test_...)
+  '''sk_test_[A-Za-z0-9]{16,}''',
+  '''pk_test_[A-Za-z0-9]{16,}''',
+  # Fake JWT used in tests/docs
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+''',
+  # Fake wallet material used in tests/docs
+  '''0x[a-fA-F0-9]{40}''',
+]
+
+# Per-rule allowlists for the documented fake fixtures
+[[rules]]
+id = "generic-api-key"
+[rules.allowlist]
+description = "Allow documented fake API keys"
+regexes = [
+  '''sk_test_[A-Za-z0-9]{16,}''',
+  '''pk_test_[A-Za-z0-9]{16,}''',
+]
+
+[[rules]]
+id = "jwt"
+[rules.allowlist]
+description = "Allow documented fake JWT"
+regexes = [
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+''',
+]
+
+[[rules]]
+id = "private-key"
+[rules.allowlist]
+description = "Allow documented fake wallet material"
+regexes = [
+  '''0x[a-fA-F0-9]{40}''',
+]

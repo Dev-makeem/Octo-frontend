@@ -3,6 +3,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import { formatStroops } from "@/lib/amount";
+import { AddressInput, SecretInput } from "@/components/ui/SecretInput";
 import { TX_TIMEOUT_SECONDS, getFeeStroops } from "@/lib/sdk";
 import { DEFAULT_BASE_FEE_STROOPS, reserveIsExact } from "@/lib/stellar/reserve";
 import type { SigningInfo } from "@/lib/sdk";
@@ -125,7 +126,7 @@ export function WithdrawForm({
         <label htmlFor={destinationId} className="text-xs text-muted">
           Destination address
         </label>
-        <input
+        <AddressInput
           id={destinationId}
           value={destination}
           onChange={(e) => onDestination(e.target.value.trim())}
@@ -223,7 +224,7 @@ export function WithdrawForm({
         <label htmlFor={passwordId} className="text-xs text-muted">
           Wallet password (to sign)
         </label>
-        <input
+        <SecretInput
           id={passwordId}
           type="password"
           value={password}

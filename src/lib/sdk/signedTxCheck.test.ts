@@ -1,7 +1,20 @@
-import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-base";
+import {
+  Account,
+  Asset,
+  FeeBumpTransaction,
+  Keypair,
+  Networks,
+  Operation,
+  TransactionBuilder,
+} from "@stellar/stellar-base";
 import { describe, expect, it } from "vitest";
 
-import { assertSignedMatchesBuilt, SIGNED_TX_MISMATCH_MESSAGE, signedTxHashOf } from "./signedTxCheck";
+import {
+  assertSignedMatchesBuilt,
+  describeSignedWithdrawal,
+  SIGNED_TX_MISMATCH_MESSAGE,
+  signedTxHashOf,
+} from "./signedTxCheck";
 
 const kp = Keypair.random();
 const dest = Keypair.random().publicKey();
@@ -51,5 +64,32 @@ describe("signedTxHashOf", () => {
 
   it("returns null for unparseable XDR", () => {
     expect(signedTxHashOf("not-xdr", Networks.TESTNET)).toBeNull();
+  });
+});
+
+describe("describeSignedWithdrawal", () => {
+  it("throws when the transaction source does not match the expected account", () => {
+    const tx = build("10");
+    tx.sign(kp);
+    const otherSource = Keypair.random().publicKey();
+    expect(() => describeSignedWithdrawal(tx.toXDR(), Networks.TESTNET, otherSource)).toThrow();
+  });
+
+  it("rejects fee-bump envelopes unless explicitly opted in", () => {
+    const inner = build("10");
+    inner.sign(kp);
+    const feeBump = new FeeBumpTransaction(
+      kp.publicKey(),
+      "200",
+      inner,
+      Networks.TESTNET,
+    );
+    feeBump.sign(kp);
+    const xdr = feeBump.toXDR();
+
+    expect(() => describeSignedWithdrawal(xdr, Networks.TESTNET, kp.publicKey())).toThrow();
+    expect(() =>
+      describeSignedWithdrawal(xdr, Networks.TESTNET, kp.publicKey(), { allowFeeBump: true }),
+    ).not.toThrow();
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "@/lib/sdk";
 import { assessPassword, PasswordStrengthMeter, MIN_PASSWORD_LENGTH, type PasswordAssessment } from "@/lib/passwordStrength";
 import { useAuth } from "@/lib/useAuth";
+import { SecretInput } from "@/components/ui/SecretInput";
 
 /**
  * Change the wallet's encryption password:
@@ -171,7 +172,7 @@ export function ChangeWalletPasswordModal({
         )}
         <div>
           <label htmlFor={currentPasswordId} className="text-xs text-muted">Current password</label>
-          <input
+          <SecretInput
             id={currentPasswordId}
             type="password"
             value={currentPassword}
@@ -185,7 +186,7 @@ export function ChangeWalletPasswordModal({
         </div>
         <div>
           <label htmlFor={newPasswordId} className="text-xs text-muted">New password</label>
-          <input
+          <SecretInput
             id={newPasswordId}
             type="password"
             value={newPassword}
@@ -200,7 +201,7 @@ export function ChangeWalletPasswordModal({
         </div>
         <div>
           <label htmlFor={confirmPasswordId} className="text-xs text-muted">Confirm new password</label>
-          <input
+          <SecretInput
             id={confirmPasswordId}
             type="password"
             value={confirmPassword}
