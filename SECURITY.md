@@ -11,6 +11,10 @@ Or email: **security@octoprotocol.org**
 
 Include as much detail as possible: steps to reproduce, impact assessment, and any proof-of-concept. We will acknowledge receipt within **2 business days** and aim to ship a fix within **14 days** for critical issues.
 
+## Threat Model
+
+For a detailed description of what Octo protects against (XSS, malicious browser extensions, shared computers, phishing) and what it explicitly does not (compromised OS, memory scraping), see [`docs/threat-model.md`](docs/threat-model.md).
+
 ## Scope
 
 | In scope | Out of scope |

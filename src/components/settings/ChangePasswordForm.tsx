@@ -5,41 +5,50 @@ import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
 import { changePassword, MIN_ACCOUNT_PASSWORD_LENGTH } from "@/lib/passwordApi";
 import { assessPassword, MIN_PASSWORD_SCORE } from "@/lib/passwordStrength";
+import { useSecretField } from "@/lib/useSecretField";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-border bg-surface-raised px-4 py-3 text-sm text-foreground placeholder:text-muted/60 focus:border-burgundy-bright focus:outline-none";
 
 export function ChangePasswordForm({ token }: { token: string }) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const current = useSecretField();
+  const next = useSecretField();
+  const confirm = useSecretField();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function clearAll() {
+    current.clear();
+    next.clear();
+    confirm.clear();
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (next.length < MIN_ACCOUNT_PASSWORD_LENGTH) {
+    if (next.value.length < MIN_ACCOUNT_PASSWORD_LENGTH) {
       setError(`New password must be at least ${MIN_ACCOUNT_PASSWORD_LENGTH} characters.`);
+      clearAll();
       return;
     }
-    if ((await assessPassword(next)).score < MIN_PASSWORD_SCORE) {
+    if ((await assessPassword(next.value)).score < MIN_PASSWORD_SCORE) {
       setError("New password is too weak. Choose a stronger password.");
+      clearAll();
       return;
     }
-    if (next !== confirm) {
+    if (next.value !== confirm.value) {
       setError("New passwords do not match.");
+      clearAll();
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      await changePassword(token, current, next);
-      setCurrent("");
-      setNext("");
-      setConfirm("");
+      await changePassword(token, current.value, next.value);
+      clearAll();
       toast.success("Password changed.");
     } catch (err) {
       setError(errorMessage(err, "Failed to change password. Check your current password."));
+      clearAll();
     } finally {
       setBusy(false);
     }
@@ -60,8 +69,8 @@ export function ChangePasswordForm({ token }: { token: string }) {
           Current password
           <input
             type="password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
+            value={current.value}
+            onChange={(e) => current.setValue(e.target.value)}
             autoComplete="current-password"
             className={inputClass}
           />
@@ -70,8 +79,8 @@ export function ChangePasswordForm({ token }: { token: string }) {
           New password
           <input
             type="password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
+            value={next.value}
+            onChange={(e) => next.setValue(e.target.value)}
             autoComplete="new-password"
             className={inputClass}
           />
@@ -81,8 +90,8 @@ export function ChangePasswordForm({ token }: { token: string }) {
           Confirm new password
           <input
             type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            value={confirm.value}
+            onChange={(e) => confirm.setValue(e.target.value)}
             autoComplete="new-password"
             className={inputClass}
           />
@@ -94,7 +103,7 @@ export function ChangePasswordForm({ token }: { token: string }) {
         )}
         <button
           type="submit"
-          disabled={busy || !current || !next || !confirm}
+          disabled={busy || !current.value || !next.value || !confirm.value}
           className="rounded-xl glass-btn-primary px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
         >
           {busy ? "Saving…" : "Change password"}

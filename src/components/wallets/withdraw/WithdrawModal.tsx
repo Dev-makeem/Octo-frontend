@@ -26,6 +26,7 @@ import { WithdrawReview } from "./WithdrawReview";
 import { WithdrawOtpStep } from "./WithdrawOtpStep";
 import { WithdrawResult } from "./WithdrawResult";
 import { useWithdrawFlow, EXPIRY_MARGIN_MS, RESEND_COOLDOWN_SECS } from "./useWithdrawFlow";
+import { useSecretField } from "@/hooks/useSecretField";
 
 export type WithdrawAsset = {
   key: string;
@@ -61,6 +62,7 @@ export function WithdrawModal({
   onDone: () => void;
 }) {
   const [state, dispatch] = useWithdrawFlow();
+  const [password, setPassword, clearPassword] = useSecretField();
   const [submitting, setSubmitting] = useState(false);
   const [reserveInfo, setReserveInfo] = useState<SigningInfo | null>(null);
   const [reserveInfoLoading, setReserveInfoLoading] = useState(true);
@@ -261,13 +263,13 @@ export function WithdrawModal({
       dispatch({ type: "SET_ERROR", value: checked.error });
       return;
     }
-    if (!state.password) {
+    if (!password) {
       dispatch({ type: "SET_ERROR", value: "Enter your wallet password to sign." });
       return;
     }
     setSubmitting(true);
     try {
-      const keypair = await unlockWallet(token, walletId, state.password, walletAddress);
+      const keypair = await unlockWallet(token, walletId, password, walletAddress);
       const info = await getSigningInfo(token, walletId);
       assertNetworkConsistency(info.network_passphrase);
       const memoValue = state.memo.trim();
@@ -321,6 +323,7 @@ export function WithdrawModal({
       dispatch({ type: "SET_ERROR", value: message });
       toast.error(message);
     } finally {
+      clearPassword();
       dispatch({ type: "SET_PASSWORD", value: "" });
       setSubmitting(false);
     }
@@ -381,7 +384,15 @@ export function WithdrawModal({
   // Result
   if (state.step === "result" && state.result) {
     return (
-      <Modal title="Withdrawal" onClose={onDone} dismissOnBackdrop={false}>
+      <Modal
+        title="Withdrawal"
+        onClose={() => {
+          clearPassword();
+          dispatch({ type: "SET_PASSWORD", value: "" });
+          onDone();
+        }}
+        dismissOnBackdrop={false}
+      >
         <WithdrawResult result={state.result} onDone={onDone} />
       </Modal>
     );
@@ -390,7 +401,15 @@ export function WithdrawModal({
   // OTP
   if (state.step === "otp") {
     return (
-      <Modal title="Verify withdrawal" onClose={onClose} dismissOnBackdrop={false}>
+      <Modal
+        title="Verify withdrawal"
+        onClose={() => {
+          clearPassword();
+          dispatch({ type: "SET_PASSWORD", value: "" });
+          onClose();
+        }}
+        dismissOnBackdrop={false}
+      >
         <WithdrawOtpStep
           signedTxDetails={state.signedTxDetails}
           amount={state.amount}
@@ -418,7 +437,15 @@ export function WithdrawModal({
   // Review
   if (state.step === "review") {
     return (
-      <Modal title="Review withdrawal" onClose={onClose} dismissOnBackdrop={false}>
+      <Modal
+        title="Review withdrawal"
+        onClose={() => {
+          clearPassword();
+          dispatch({ type: "SET_PASSWORD", value: "" });
+          onClose();
+        }}
+        dismissOnBackdrop={false}
+      >
         <WithdrawReview
           destination={state.destination}
           selected={selected}
@@ -432,12 +459,16 @@ export function WithdrawModal({
           feeDisplay={feeDisplay}
           walletAddress={walletAddress}
           allowlistLabel={destinationAllowlistLabel}
-          password={state.password}
-          onPassword={(v) => dispatch({ type: "SET_PASSWORD", value: v })}
+          password={password}
+          onPassword={setPassword}
           submitting={submitting}
           error={state.error}
           onSubmit={signAndRequestOtp}
-          onBack={() => dispatch({ type: "BACK_TO_FORM" })}
+          onBack={() => {
+            clearPassword();
+            dispatch({ type: "SET_PASSWORD", value: "" });
+            dispatch({ type: "BACK_TO_FORM" });
+          }}
         />
       </Modal>
     );
@@ -450,7 +481,15 @@ export function WithdrawModal({
   void nativeBalanceStroops; // kept for future "insufficient balance" warning
 
   return (
-    <Modal title="Withdraw" onClose={onClose} dismissOnBackdrop={false}>
+    <Modal
+      title="Withdraw"
+      onClose={() => {
+        clearPassword();
+        dispatch({ type: "SET_PASSWORD", value: "" });
+        onClose();
+      }}
+      dismissOnBackdrop={false}
+    >
       <p className="text-sm text-muted">
         Send {selected.code} from this master wallet. Available:{" "}
         <span className="text-foreground">
@@ -485,8 +524,8 @@ export function WithdrawModal({
         onMemo={(v) => dispatch({ type: "SET_MEMO", value: v })}
         memoType={state.memoType}
         onMemoType={(v) => dispatch({ type: "SET_MEMO_TYPE", value: v })}
-        password={state.password}
-        onPassword={(v) => dispatch({ type: "SET_PASSWORD", value: v })}
+        password={password}
+        onPassword={setPassword}
         spendableStroops={spendableStroops}
         reserveInfo={reserveInfo}
         reserveInfoLoading={reserveInfoLoading}

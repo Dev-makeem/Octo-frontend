@@ -69,12 +69,18 @@ export function NewWalletClient() {
       set(e.target.value);
     };
   }
-  // Both the server record and the client-held mnemonic are needed for the reveal step.
-  const [created, setCreated] = useState<{
-    wallet: CreateWalletResponse;
-    mnemonic: string;
-  } | null>(null);
+  // Only the server record lives in state; the mnemonic is held in a ref scoped to the
+  // reveal step so it can be dropped as soon as the user confirms (issue #820).
+  const [created, setCreated] = useState<CreateWalletResponse | null>(null);
+  const mnemonicRef = useRef<string | null>(null);
   const [verified, setVerified] = useState(false);
+
+  // Drop the mnemonic reference if the component unmounts mid-flow.
+  useEffect(() => {
+    return () => {
+      mnemonicRef.current = null;
+    };
+  }, []);
 
   // The wallet already exists server-side, so leaving before the phrase is verified loses it.
   const leave = useLeaveGuard(created !== null && !verified);
@@ -189,7 +195,8 @@ export function NewWalletClient() {
       setPassword("");
       setConfirmPassword("");
       setStrength(null);
-      setCreated({ wallet, mnemonic: pending.keys.mnemonic });
+      mnemonicRef.current = pending.keys.mnemonic;
+      setCreated(wallet);
     } catch (err) {
       setError(errorMessage(err, "Failed to create wallet."));
     } finally {
@@ -198,7 +205,9 @@ export function NewWalletClient() {
   }
 
   function onVerified() {
-    if (created) markPhraseConfirmed(created.wallet.id);
+    if (created) markPhraseConfirmed(created.id);
+    // Drop the mnemonic reference as soon as the reveal step ends (issue #820).
+    mnemonicRef.current = null;
     setVerified(true);
     router.push("/dashboard");
   }
@@ -229,8 +238,8 @@ export function NewWalletClient() {
           {created ? (
             <>
               <RecoveryReveal
-                wallet={created.wallet}
-                mnemonic={created.mnemonic}
+                wallet={created}
+                mnemonic={mnemonicRef.current ?? ""}
                 onVerified={onVerified}
               />
               {backupWarning && (
@@ -456,13 +465,21 @@ function RecoveryReveal({
   // Phrase is hidden until the user deliberately reveals it (issue #704).
   const [phraseVisible, setPhraseVisible] = useState(false);
 
-  // Re-blur when the tab loses visibility (screen-share / idle protection).
+  // Re-blur when the tab loses visibility or the window loses focus
+  // (screen-share / shoulder-surfing protection, issue #819).
   useEffect(() => {
     function handleVisibility() {
       if (document.visibilityState === "hidden") setPhraseVisible(false);
     }
+    function handleBlur() {
+      setPhraseVisible(false);
+    }
     document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("blur", handleBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", handleBlur);
+    };
   }, []);
 
   if (step === "verify") {
@@ -470,7 +487,11 @@ function RecoveryReveal({
       <PhraseCheck
         words={words}
         indices={indices}
-        onBack={() => setStep("reveal")}
+        onBack={() => {
+          // Returning to the phrase always requires an explicit reveal click.
+          setPhraseVisible(false);
+          setStep("reveal");
+        }}
         onVerified={onVerified}
       />
     );
@@ -557,7 +578,10 @@ function RecoveryReveal({
       </label>
 
       <button
-        onClick={() => setStep("verify")}
+        onClick={() => {
+          setPhraseVisible(false);
+          setStep("verify");
+        }}
         disabled={!acked}
         className="mt-5 w-full rounded-xl glass-btn-primary py-3 text-sm font-semibold disabled:opacity-50"
       >
@@ -594,6 +618,14 @@ function PhraseCheck({
   const [wrong, setWrong] = useState<number[]>([]);
   const errorId = useId();
 
+  // Clear any typed answers when the step unmounts so no phrase words linger in state.
+  useEffect(() => {
+    return () => {
+      setAnswers({});
+      setWrong([]);
+    };
+  }, []);
+
   const complete = indices.every((i) => (answers[i] ?? "").trim() !== "");
 
   function onSubmit(e: React.FormEvent) {
@@ -603,6 +635,8 @@ function PhraseCheck({
     );
     setWrong(mismatched);
     if (mismatched.length === 0) {
+      // Drop the typed words before handing off to the parent.
+      setAnswers({});
       onVerified();
     } else {
       const firstMismatch = mismatched[0];

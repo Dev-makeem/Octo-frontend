@@ -23,6 +23,7 @@ interface WithdrawFormProps {
   onMemoType: (v: "text" | "id") => void;
   password: string;
   onPassword: (v: string) => void;
+  clearPassword: () => void;
   spendableStroops: bigint;
   reserveInfo: SigningInfo | null;
   reserveInfoLoading: boolean;
@@ -52,6 +53,7 @@ export function WithdrawForm({
   onMemoType,
   password,
   onPassword,
+  clearPassword,
   spendableStroops,
   reserveInfo,
   reserveInfoLoading,
@@ -86,6 +88,7 @@ export function WithdrawForm({
       className="mt-5 space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        clearPassword();
         onSubmit();
       }}
     >
@@ -232,6 +235,7 @@ export function WithdrawForm({
           autoComplete="current-password"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
+          data-secret-field="true"
           className="mt-1 w-full rounded-lg border border-border bg-surface-sunken px-3 py-2 text-sm text-foreground placeholder:text-muted/50 focus:border-burgundy-bright focus:outline-none"
         />
         <p className="mt-1 text-[11px] text-muted">

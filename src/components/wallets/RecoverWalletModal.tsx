@@ -12,6 +12,7 @@ import {
   saveLocalBackup,
 } from "@/lib/sdk";
 import { assessPassword, PasswordStrengthMeter, MIN_PASSWORD_LENGTH, type PasswordAssessment } from "@/lib/passwordStrength";
+import { useSecretField } from "@/lib/useSecretField";
 
 type Step = "phrase" | "password" | "done";
 
@@ -39,8 +40,10 @@ export function RecoverWalletModal({
   const errorId = useId();
   const [step, setStep] = useState<Step>("phrase");
   const [phrase, setPhrase] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const newPasswordField = useSecretField();
+  const confirmPasswordField = useSecretField();
+  const newPassword = newPasswordField.value;
+  const confirmPassword = confirmPasswordField.value;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pwFeedback, setPwFeedback] = useState<string[]>([]);
@@ -64,6 +67,8 @@ export function RecoverWalletModal({
         );
         return;
       }
+      // The phrase is no longer needed once the derived key is verified.
+      setPhrase("");
       setStep("password");
     } catch (err) {
       setError(errorMessage(err, "Invalid recovery phrase."));
@@ -73,7 +78,7 @@ export function RecoverWalletModal({
   }
 
   async function handlePasswordChange(value: string) {
-    setNewPassword(value);
+    newPasswordField.setValue(value);
     if (!value) { setPwFeedback([]); setPwAssessment(null); return; }
     try {
       const result = await assessPassword(value);
@@ -117,15 +122,15 @@ export function RecoverWalletModal({
     } finally {
       // Clear the mnemonic and password from state regardless of outcome.
       setPhrase("");
-      setNewPassword("");
-      setConfirmPassword("");
+      newPasswordField.clear();
+      confirmPasswordField.clear();
       setBusy(false);
     }
   }
 
   if (step === "done") {
     return (
-      <Modal title="Wallet recovered" onClose={onDone}>
+      <Modal title="Wallet recovered" onClose={() => { newPasswordField.clear(); confirmPasswordField.clear(); onDone(); }}>
         <div className="text-center">
           <p className="text-3xl text-burgundy-bright">✓</p>
           <p className="mt-2 font-medium text-foreground">Recovery complete</p>
@@ -145,7 +150,11 @@ export function RecoverWalletModal({
 
   if (step === "password") {
     return (
-      <Modal title="Set a new password" onClose={onClose} dismissOnBackdrop={false}>
+      <Modal
+        title="Set a new password"
+        onClose={() => { newPasswordField.clear(); confirmPasswordField.clear(); onClose(); }}
+        dismissOnBackdrop={false}
+      >
         <p className="text-sm text-muted">
           Choose a strong password to encrypt this wallet. You will need it every time you sign
           a transaction on this device.
@@ -192,7 +201,7 @@ export function RecoverWalletModal({
               id={confirmPasswordId}
               type="password"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => confirmPasswordField.setValue(e.target.value)}
               placeholder="Repeat the password"
               autoComplete="new-password"
               aria-invalid={Boolean(error)}
@@ -218,7 +227,11 @@ export function RecoverWalletModal({
   }
 
   return (
-    <Modal title="Recover wallet" onClose={onClose} dismissOnBackdrop={false}>
+    <Modal
+      title="Recover wallet"
+      onClose={() => { setPhrase(""); newPasswordField.clear(); confirmPasswordField.clear(); onClose(); }}
+      dismissOnBackdrop={false}
+    >
       <p className="text-sm text-muted">
         Enter the 12 words of your recovery phrase exactly as they were shown to you. The phrase
         never leaves this device — it is only used to re-create your key locally.
