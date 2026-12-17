@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { signup, login, verifyEmail, resendOtp, saveToken, verify2fa } from "@/lib/auth";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { safeNextPath } from "@/lib/safeNext";
 import { assessPassword, preloadPasswordEstimator, PasswordStrengthMeter, MIN_PASSWORD_SCORE, type PasswordAssessment } from "@/lib/passwordStrength";
 import { isValidEmail } from "@/lib/validation";
@@ -61,6 +61,18 @@ export function AuthForm({
   const [error, setError] = useState<string | null>(null);
   // Deadline-based cooldown: no interval leak, can't go negative (issue #680).
   const [resendCooldown, startResendCooldown] = useCooldown();
+  // Rate-limit cooldown from 429 Retry-After (issue #825).
+  const [rateLimitCooldown, startRateLimitCooldown] = useCooldown();
+  const rateLimited = rateLimitCooldown > 0;
+
+  /** If `err` is a 429 with Retry-After, start the countdown and return the message. */
+  function handleRateLimit(err: unknown, fallback: string): string {
+    if (err instanceof ApiError && err.retryAfterSeconds && err.retryAfterSeconds > 0) {
+      startRateLimitCooldown(err.retryAfterSeconds);
+      return `Too many attempts. Please try again in ${err.retryAfterSeconds}s.`;
+    }
+    return errorMessage(err, fallback);
+  }
 
   const isSignup = mode === "signup";
 
@@ -118,6 +130,7 @@ export function AuthForm({
     setLoading(true);
     try {
       const result = isSignup ? await signup(normalizedEmail, password) : await login(normalizedEmail, password);
+      startRateLimitCooldown(0);
       if ("two_factor_required" in result) {
         setChallengeId(result.challenge_id);
         setCode("");
@@ -130,7 +143,7 @@ export function AuthForm({
         finish(result.token);
       }
     } catch (err) {
-      const message = errorMessage(err, "Something went wrong. Please try again.");
+      const message = handleRateLimit(err, "Something went wrong. Please try again.");
       setError(message);
       toast.error(message);
     } finally {
@@ -148,9 +161,10 @@ export function AuthForm({
     setLoading(true);
     try {
       const result = await verifyEmail(userId, code);
+      startRateLimitCooldown(0);
       finish(result.token);
     } catch (err) {
-      const message = errorMessage(err, "Invalid or expired code.");
+      const message = handleRateLimit(err, "Invalid or expired code.");
       setError(message);
       toast.error(message);
       setLoading(false);
@@ -168,9 +182,10 @@ export function AuthForm({
     setLoading(true);
     try {
       const token = await verify2fa(challengeId, trimmed);
+      startRateLimitCooldown(0);
       finish(token);
     } catch (err) {
-      const message = errorMessage(err, "Invalid or expired code.");
+      const message = handleRateLimit(err, "Invalid or expired code.");
       setError(message);
       toast.error(message);
       setLoading(false);
@@ -229,10 +244,10 @@ export function AuthForm({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || rateLimited}
             className="glass-btn-primary w-full rounded-xl py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Verifying…" : "Verify"}
+            {loading ? "Verifying…" : rateLimited ? `Try again in ${rateLimitCooldown}s` : "Verify"}
           </button>
         </form>
       </div>
@@ -250,7 +265,7 @@ export function AuthForm({
         <div className="my-7 h-px bg-border" />
 
         <form onSubmit={onVerify} className="space-y-5">
-          <OtpInput value={code} onChange={setCode} disabled={loading} label="Email verification code" aria-describedby={error ? "verify-error" : undefined} aria-invalid={error ? "true" : "false"} />
+          <OtpInput value={code} onChange={setCode} disabled={loading || rateLimited} label="Email verification code" aria-describedby={error ? "verify-error" : undefined} aria-invalid={error ? "true" : "false"} />
 
           {error && (
             <p id="verify-error" role="alert" className="rounded-lg border border-burgundy/40 bg-burgundy/10 px-3 py-2 text-sm text-burgundy-bright">
@@ -260,10 +275,10 @@ export function AuthForm({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || rateLimited}
             className="glass-btn-primary w-full rounded-xl py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Verifying…" : "Verify"}
+            {loading ? "Verifying…" : rateLimited ? `Try again in ${rateLimitCooldown}s` : "Verify"}
           </button>
         </form>
 
@@ -381,10 +396,16 @@ export function AuthForm({
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || rateLimited}
           className="glass-btn-primary w-full rounded-xl py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Please wait…" : isSignup ? "Continue" : "Sign in"}
+          {loading
+            ? "Please wait…"
+            : rateLimited
+              ? `Try again in ${rateLimitCooldown}s`
+              : isSignup
+                ? "Continue"
+                : "Sign in"}
         </button>
       </form>
 

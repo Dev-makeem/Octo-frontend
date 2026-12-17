@@ -49,7 +49,7 @@ Tests live next to the code as `*.test.ts` and run with `pnpm test`.
 
 ## Security model
 
-Never log, persist or transmit seeds, private keys or passphrases. Keep third-party scripts out (the CSP blocks them). Report vulnerabilities per [SECURITY.md](SECURITY.md). Read [AGENTS.md](AGENTS.md) before contributing.
+Never log, persist or transmit seeds, private keys or passphrases. Keep third-party scripts out (the CSP blocks them). Report vulnerabilities per [SECURITY.md](SECURITY.md). CSP violation reports are triaged per [docs/csp-reporting.md](docs/csp-reporting.md). Read [AGENTS.md](AGENTS.md) before contributing.
 
 ## Contributing
 
@@ -64,6 +64,11 @@ All pull requests targeting `dev` and `main` must satisfy the following before t
 - **Passing CI run.** The [`CI`](.github/workflows/ci.yml) workflow (job `check`) must complete
   successfully on the PR's head commit.
 - **At least one approving review.** A maintainer must approve the PR.
+- **Owner review for security-sensitive paths.** Branch protection must enable
+  **"Require review from Code Owners"** so that changes to the paths listed in
+  [`.github/CODEOWNERS`](.github/CODEOWNERS) (`src/proxy.ts`, `src/lib/sdk/**`, `next.config.ts`,
+  `.github/workflows/**`, `public/.well-known/**`) require an owner approval. The toggle lives in
+  the GitHub repository settings (Settings → Branches / Rulesets).
 - **Up to date with the base branch.** Branch protection on `dev` must enable
   **"Require branches to be up to date before merging"** in addition to requiring the `check` job.
   Without it, two PRs that each pass CI on their own can still break `dev` when merged together
@@ -94,3 +99,7 @@ cp .env.example .env.local
 Deploys to **Vercel** (zero-config Next.js). Set `NEXT_PUBLIC_OCTO_API_URL` to the deployed API
 origin in the Vercel project settings. Make sure that origin is included in the backend's
 `CORS_ALLOWED_ORIGINS` allowlist.
+
+## License
+
+This project is MIT licensed. See [LICENSE](LICENSE) for the full terms.

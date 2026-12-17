@@ -1,0 +1,19 @@
+# CODEOWNERS
+# Security-sensitive paths require review from an owner before merge.
+# Branch protection must have "Require review from Code Owners" enabled.
+# See the merge requirements section of the README.
+
+# Proxy / routing entry point
+/src/proxy.ts @Octo-Protocol-org/maintainers
+
+# SDK library
+/src/lib/sdk/ @Octo-Protocol-org/maintainers
+
+# Next.js configuration
+/next.config.ts @Octo-Protocol-org/maintainers
+
+# CI/CD workflows
+/.github/workflows/ @Octo-Protocol-org/maintainers
+
+# Well-known / verification endpoints
+/public/.well-known/ @Octo-Protocol-org/maintainers

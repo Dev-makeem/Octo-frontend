@@ -89,6 +89,85 @@ describe("apiFetch", () => {
     expect((err as ApiError).message).toBe("wallet not found");
   });
 
+  it("sets retryAfterSeconds from a delta-seconds Retry-After header on 429", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 429, message: "too many requests", data: null }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "30" },
+      }),
+    );
+    const err = await apiFetch("/test").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(429);
+    expect((err as ApiError).retryAfterSeconds).toBe(30);
+  });
+
+  it("sets retryAfterSeconds from an HTTP-date Retry-After header on 429", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2025-01-01T00:00:00.000Z"));
+      const retryAt = new Date("2025-01-01T00:00:45.000Z").toUTCString();
+      vi.mocked(fetch).mockResolvedValue(
+        new Response(JSON.stringify({ statusCode: 429, message: "too many requests", data: null }), {
+          status: 429,
+          headers: { "content-type": "application/json", "retry-after": retryAt },
+        }),
+      );
+      const err = await apiFetch("/test").catch((e) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(429);
+      expect((err as ApiError).retryAfterSeconds).toBe(45);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves retryAfterSeconds undefined or clamped when Retry-After is missing or invalid on 429", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeResponse(429, { statusCode: 429, message: "too many requests", data: null }),
+    );
+    const missing = await apiFetch("/test").catch((e) => e);
+    expect(missing).toBeInstanceOf(ApiError);
+    expect((missing as ApiError).status).toBe(429);
+    expect((missing as ApiError).retryAfterSeconds).toBeUndefined();
+
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 429, message: "too many requests", data: null }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "not-a-number" },
+      }),
+    );
+    const invalid = await apiFetch("/test").catch((e) => e);
+    expect(invalid).toBeInstanceOf(ApiError);
+    expect((invalid as ApiError).status).toBe(429);
+    const value = (invalid as ApiError).retryAfterSeconds;
+    expect(value === undefined || value >= 0).toBe(true);
+
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 429, message: "too many requests", data: null }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "-5" },
+      }),
+    );
+    const negative = await apiFetch("/test").catch((e) => e);
+    expect(negative).toBeInstanceOf(ApiError);
+    const negativeValue = (negative as ApiError).retryAfterSeconds;
+    expect(negativeValue === undefined || negativeValue >= 0).toBe(true);
+  });
+
+  it("leaves retryAfterSeconds undefined on non-429 errors", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ statusCode: 404, message: "wallet not found", data: null }), {
+        status: 404,
+        headers: { "content-type": "application/json", "retry-after": "30" },
+      }),
+    );
+    const err = await apiFetch("/test").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(404);
+    expect((err as ApiError).retryAfterSeconds).toBeUndefined();
+  });
+
   it("throws ApiError with a generic message on 5xx errors", async () => {
     vi.mocked(fetch).mockResolvedValue(
       makeResponse(500, { statusCode: 500, message: "internal server error", data: null }),
