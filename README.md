@@ -18,7 +18,7 @@ the Octo backend API (the Rust `octo-server`), which lives in a separate repo:
 | --- | --- |
 | `src/app` | Next.js routes: landing, `dashboard/*`, `docs/*`, checkout |
 | `src/components` | UI components, grouped by feature |
-| `src/lib` | API client, auth, key handling, helpers and their `*.test.ts` |
+| `src/lib` | API client, auth, key handling, helpers and their tests |
 | `src/emails` | Email templates |
 | `src/proxy.ts` | Security headers and CSP |
 
@@ -43,9 +43,17 @@ pnpm dev   # http://localhost:3000
 | `pnpm test` | Vitest (`vitest run`) |
 | `pnpm typecheck` | Typecheck |
 
-## Testing
+## Tests
 
-Tests live next to the code as `*.test.ts` and run with `pnpm test`.
+Run all tests with `pnpm test`. Vitest splits tests into two projects:
+
+| Project | Test files | Environment |
+| --- | --- | --- |
+| `node` | `src/**/*.test.ts`, excluding hook tests | Node |
+| `dom` | `src/**/use*.test.ts` and `src/**/*.test.tsx` | happy-dom |
+
+Use `pnpm test --project node` or `pnpm test --project dom` to run a project.
+Pass a file path to run just that file, for example `pnpm test src/lib/theme.test.ts`.
 
 ## Security model
 
