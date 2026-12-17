@@ -11,6 +11,31 @@ export const API_URL =
 /** Default request timeout; long-running callers may override it explicitly. */
 const DEFAULT_TIMEOUT_MS = 20_000;
 
+/** Statuses that indicate a transient edge/gateway failure worth one retry on idempotent reads. */
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+/** Base backoff for the single GET retry; jitter is added on top. */
+const RETRY_BASE_DELAY_MS = 150;
+
+/** Resolve after `ms`, rejecting promptly if `signal` aborts first. */
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -101,6 +126,12 @@ export async function apiFetch<T>(
      * and treating that as expiry would sign the user out and wipe local backups.
      */
     authFailureSignsOut?: boolean;
+    /**
+     * Retry idempotent GET requests once on network failure or 502/503/504.
+     *
+     * Defaults to `true`. Mutations (POST/PUT/PATCH/DELETE) never retry regardless of this flag.
+     */
+    retry?: boolean;
   } = {},
 ): Promise<T> {
   // An id like `..` would otherwise re-target the request at a different endpoint.
@@ -111,26 +142,34 @@ export async function apiFetch<T>(
     headers,
     timeoutMs = DEFAULT_TIMEOUT_MS,
     authFailureSignsOut = true,
+    retry = true,
     ...rest
   } = options;
 
-  // Combine caller signal with a hard timeout so hung connections don't spin forever.
-  const timeout = timeoutSignal(timeoutMs);
-  const combined = callerSignal
-    ? anySignal([callerSignal, timeout])
-    : timeout;
+  const method = (rest.method ?? "GET").toUpperCase();
+  const canRetry = retry && method === "GET";
+  const requestHeaders = {
+    ...(rest.body !== undefined ? { "content-type": "application/json" } : {}),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+    ...headers,
+  };
+
+  const attempt = async (): Promise<Response> => {
+    // Combine caller signal with a hard timeout so hung connections don't spin forever.
+    const timeout = timeoutSignal(timeoutMs);
+    const combined = callerSignal
+      ? anySignal([callerSignal, timeout])
+      : timeout;
+    return fetch(`${API_URL}${path}`, {
+      ...rest,
+      signal: combined,
+      headers: requestHeaders,
+    });
+  };
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      ...rest,
-      signal: combined,
-      headers: {
-        ...(rest.body !== undefined ? { "content-type": "application/json" } : {}),
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...headers,
-      },
-    });
+    res = await attempt();
   } catch (err) {
     // Map timeout/abort to a clear user-facing message.
     if (err instanceof DOMException && err.name === "TimeoutError") {
@@ -139,7 +178,29 @@ export async function apiFetch<T>(
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err; // Let callers handle intentional cancellations.
     }
-    throw err;
+    if (!canRetry || callerSignal?.aborted) throw err;
+    // Network failure on an idempotent read: wait a short jittered delay, then retry once.
+    await delay(RETRY_BASE_DELAY_MS + Math.random() * RETRY_BASE_DELAY_MS, callerSignal);
+    try {
+      res = await attempt();
+    } catch (retryErr) {
+      if (retryErr instanceof DOMException && retryErr.name === "TimeoutError") {
+        throw new ApiError("Request timed out. Check your connection and try again.", 0);
+      }
+      throw retryErr;
+    }
+  }
+
+  if (canRetry && RETRYABLE_STATUSES.has(res.status) && !callerSignal?.aborted) {
+    await delay(RETRY_BASE_DELAY_MS + Math.random() * RETRY_BASE_DELAY_MS, callerSignal);
+    try {
+      res = await attempt();
+    } catch (retryErr) {
+      if (retryErr instanceof DOMException && retryErr.name === "TimeoutError") {
+        throw new ApiError("Request timed out. Check your connection and try again.", 0);
+      }
+      throw retryErr;
+    }
   }
 
   // 204 No Content — no body to parse; resolve with undefined.

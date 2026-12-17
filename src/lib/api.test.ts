@@ -158,4 +158,61 @@ describe("apiFetch", () => {
     expect(expiredEvents).toHaveLength(1);
     dispatchSpy.mockRestore();
   });
+
+  it("retries a GET once after a network failure and succeeds", async () => {
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        makeResponse(200, { statusCode: 200, message: "ok", data: { id: "abc" } }),
+      );
+    const result = await apiFetch<{ id: string }>("/test");
+    expect(result).toEqual({ id: "abc" });
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([502, 503, 504])("retries a GET once after a %i response and succeeds", async (status) => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(makeResponse(status, { statusCode: status, message: "edge", data: null }))
+      .mockResolvedValueOnce(
+        makeResponse(200, { statusCode: 200, message: "ok", data: { id: "abc" } }),
+      );
+    const result = await apiFetch<{ id: string }>("/test");
+    expect(result).toEqual({ id: "abc" });
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects with AbortError when aborted during the retry backoff", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    const caller = new AbortController();
+    const pending = apiFetch("/test", { signal: caller.signal }).catch((e) => e);
+    // Let the first attempt fail and the backoff timer start.
+    await Promise.resolve();
+    caller.abort();
+    const err = await pending;
+    expect(err).toBeInstanceOf(DOMException);
+    expect((err as DOMException).name).toBe("AbortError");
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "never retries %s mutations on network failure",
+    async (method) => {
+      vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+      const err = await apiFetch("/test", { method }).catch((e) => e);
+      expect(err).toBeInstanceOf(TypeError);
+      expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "never retries %s mutations on 503",
+    async (method) => {
+      vi.mocked(fetch).mockResolvedValue(
+        makeResponse(503, { statusCode: 503, message: "unavailable", data: null }),
+      );
+      const err = await apiFetch("/test", { method }).catch((e) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    },
+  );
 });
