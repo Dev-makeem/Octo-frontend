@@ -19,6 +19,7 @@ interface WithdrawOtpStepProps {
   submitting: boolean;
   resending: boolean;
   resendCooldown: number;
+  retryAfterSeconds?: number;
   error: string | null;
   onConfirm: () => void;
   onResend: () => void;
@@ -41,6 +42,7 @@ export function WithdrawOtpStep({
   submitting,
   resending,
   resendCooldown,
+  retryAfterSeconds = 0,
   error,
   onConfirm,
   onResend,
@@ -130,12 +132,27 @@ export function WithdrawOtpStep({
         </p>
       )}
 
+      {retryAfterSeconds > 0 && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
+        >
+          Too many attempts. Try again in{" "}
+          <span className="font-mono text-foreground">{retryAfterSeconds}s</span>.
+        </p>
+      )}
+
       <button
         onClick={onConfirm}
-        disabled={submitting || expired}
+        disabled={submitting || expired || retryAfterSeconds > 0}
         className="mt-5 w-full rounded-lg glass-btn-primary py-2.5 text-sm font-semibold disabled:opacity-60"
       >
-        {submitting ? "Confirming…" : "Verify & withdraw"}
+        {submitting
+          ? "Confirming…"
+          : retryAfterSeconds > 0
+            ? `Try again in ${retryAfterSeconds}s`
+            : "Verify & withdraw"}
       </button>
 
       <p className="mt-4 text-center text-xs text-muted">

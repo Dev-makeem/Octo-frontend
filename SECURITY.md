@@ -49,3 +49,7 @@ The `Strict-Transport-Security` (HSTS) header is tuned per deployment environmen
 If the environment is unknown in a production build, the header fails safe to the short `max-age=300` policy rather than the `preload` policy.
 
 **Rationale.** Production hosts are stable and long-lived, so a two-year `max-age` with `includeSubDomains` and `preload` gives the strongest protection against protocol-downgrade and cookie-hijacking attacks. Preview and staging hosts are ephemeral and may be served over plain HTTP during local development or behind internal tooling; applying the production policy there would pin those hosts (and their subdomains) to HTTPS in visitors' browsers, breaking local/dev access and locking users out of preview deployments that are not yet TLS-ready. A short `max-age` on non-production keeps the header present for testing without the irreversible commitment of `preload` or `includeSubDomains`.
+
+### CSP Violation Reporting
+
+When `CSP_REPORT_ENDPOINT` is set, browsers send Content-Security-Policy violation reports to that endpoint. Triage of those reports — which sources are expected noise (e.g. browser extensions) and which indicate an incident (e.g. an unknown script on a strict route) — follows the runbook in [docs/csp-reporting.md](docs/csp-reporting.md).

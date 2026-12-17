@@ -38,11 +38,34 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Seconds to wait before retrying, parsed from a 429 `Retry-After` header when present. */
+  retryAfterSeconds?: number;
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/**
+ * Parse a `Retry-After` header into a positive number of seconds.
+ *
+ * Accepts both delta-seconds (`"120"`) and HTTP-date forms (`"Wed, 21 Oct 2015 07:28:00 GMT"`).
+ * Returns `undefined` when the header is missing or unparseable.
+ */
+function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : undefined;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isNaN(dateMs)) return undefined;
+  const seconds = Math.ceil((dateMs - Date.now()) / 1000);
+  return Math.max(1, seconds);
 }
 
 /** The message of an error, or null when the value is not an Error. For callers that choose their own fallback. */
@@ -231,7 +254,9 @@ export async function apiFetch<T>(
       res.status >= 500
         ? "Something went wrong on our end. Please try again in a moment."
         : body?.message ?? `Request failed (${res.status})`;
-    throw new ApiError(message, res.status);
+    const retryAfterSeconds =
+      res.status === 429 ? parseRetryAfter(res.headers.get("retry-after")) : undefined;
+    throw new ApiError(message, res.status, retryAfterSeconds);
   }
 
   // Unexpected non-JSON body on a successful response.
