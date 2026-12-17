@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/dashboard/Modal";
+import { SecretInput } from "@/components/ui/SecretInput";
 
 /** Masked wallet-password prompt (replaces window.prompt). The password is cleared from state
  * as soon as the submit handler settles. */
@@ -44,7 +45,7 @@ export function PasswordPromptModal({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={submit}>
         {description && <p className="text-sm text-muted">{description}</p>}
-        <input
+        <SecretInput
           type="password"
           autoComplete="off"
           autoFocus
