@@ -13,6 +13,7 @@ import {
 } from "@/lib/sdk";
 import { assessPassword, PasswordStrengthMeter, MIN_PASSWORD_LENGTH, type PasswordAssessment } from "@/lib/passwordStrength";
 import { useAuth } from "@/lib/useAuth";
+import { useSecretField } from "@/lib/useSecretField";
 import { SecretInput } from "@/components/ui/SecretInput";
 
 /**
@@ -47,9 +48,17 @@ export function ChangeWalletPasswordModal({
   const newPasswordId = useId();
   const confirmPasswordId = useId();
   const errorId = useId();
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const currentPasswordField = useSecretField();
+  const newPasswordField = useSecretField();
+  const confirmPasswordField = useSecretField();
+  const currentPassword = currentPasswordField.value;
+  const newPassword = newPasswordField.value;
+  const confirmPassword = confirmPasswordField.value;
+  const clearPasswords = () => {
+    currentPasswordField.clear();
+    newPasswordField.clear();
+    confirmPasswordField.clear();
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pwAssessment, setPwAssessment] = useState<PasswordAssessment | null>(null);
@@ -60,6 +69,15 @@ export function ChangeWalletPasswordModal({
 
   // Stale-result guard: discard results from earlier keystrokes (issue #682).
   const assessGenRef = useRef(0);
+  // Track the decrypted mnemonic so it can be wiped on unmount as well as in `finally`.
+  const mnemonicRef = useRef("");
+  useEffect(() => {
+    return () => {
+      mnemonicRef.current = "";
+      clearPasswords();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!newPassword) { setPwAssessment(null); return; }
     const gen = ++assessGenRef.current;
@@ -75,14 +93,17 @@ export function ChangeWalletPasswordModal({
     setError(null);
     if (!currentPassword) {
       setError("Enter your current wallet password.");
+      clearPasswords();
       return;
     }
     if (newPassword === currentPassword) {
       setError("New password must differ from the current one.");
+      clearPasswords();
       return;
     }
     if (newPassword !== confirmPassword) {
       setError("New passwords do not match.");
+      clearPasswords();
       return;
     }
     // Assess with the shared policy. If the estimator can't load, fail closed: never accept a
@@ -92,10 +113,12 @@ export function ChangeWalletPasswordModal({
       assessment = await assessPassword(newPassword, userInputs);
     } catch {
       setError("Couldn't check password strength. Check your connection and try again.");
+      clearPasswords();
       return;
     }
     if (!assessment.acceptable) {
       setError("Choose a stronger password. " + (assessment.feedback[0] ?? ""));
+      clearPasswords();
       return;
     }
     setBusy(true);
@@ -105,6 +128,7 @@ export function ChangeWalletPasswordModal({
       // stale). Throws on wrong password, address mismatch, or if no backup exists anywhere.
       const unlocked = await unlockBackup(token, walletId, currentPassword, walletAddress || undefined);
       mnemonic = unlocked.mnemonic;
+      mnemonicRef.current = mnemonic;
       // Re-encrypt under new password.
       const newBackup = await encryptSeed(mnemonic, newPassword);
       const serialized = serializeBackup(newBackup);
@@ -119,9 +143,8 @@ export function ChangeWalletPasswordModal({
     } finally {
       // Wipe the mnemonic and passwords from memory.
       mnemonic = "";
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      mnemonicRef.current = "";
+      clearPasswords();
       setBusy(false);
     }
   }
@@ -147,8 +170,13 @@ export function ChangeWalletPasswordModal({
     );
   }
 
+  const handleClose = () => {
+    clearPasswords();
+    onClose();
+  };
+
   return (
-    <Modal title="Change wallet password" onClose={onClose} dismissOnBackdrop={false}>
+    <Modal title="Change wallet password" onClose={handleClose} dismissOnBackdrop={false}>
       <p className="text-sm text-muted">
         Decrypt your wallet with the current password, then choose a new one. The new backup is
         uploaded before your local copy is updated — if the upload fails, the old password still
@@ -176,7 +204,7 @@ export function ChangeWalletPasswordModal({
             id={currentPasswordId}
             type="password"
             value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            onChange={(e) => currentPasswordField.setValue(e.target.value)}
             placeholder="Current wallet password"
             autoComplete="current-password"
             aria-invalid={Boolean(error)}
@@ -190,7 +218,7 @@ export function ChangeWalletPasswordModal({
             id={newPasswordId}
             type="password"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(e) => newPasswordField.setValue(e.target.value)}
             placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
             autoComplete="new-password"
             aria-invalid={Boolean(error)}
@@ -205,7 +233,7 @@ export function ChangeWalletPasswordModal({
             id={confirmPasswordId}
             type="password"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => confirmPasswordField.setValue(e.target.value)}
             placeholder="Repeat the new password"
             autoComplete="new-password"
             aria-invalid={Boolean(error)}

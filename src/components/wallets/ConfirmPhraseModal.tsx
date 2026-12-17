@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "@/components/dashboard/Modal";
 import { SecretInput } from "@/components/ui/SecretInput";
 import { unlockBackup, markPhraseConfirmed } from "@/lib/sdk";
+import { useSecretField } from "@/hooks/useSecretField";
 
 /** How many phrase words the user must re-enter to prove they saved the phrase. */
 const VERIFY_WORD_COUNT = 3;
@@ -29,16 +30,38 @@ export function ConfirmPhraseModal({
   onConfirmed: () => void;
 }) {
   const [step, setStep] = useState<Step>("password");
-  const [mnemonic, setMnemonic] = useState("");
+  // The unlocked phrase is kept in a ref scoped to this modal and dropped as
+  // soon as the reveal/verify steps end or the modal unmounts. JS strings cannot
+  // be zeroed, but this removes the reference from React state/DevTools.
+  const mnemonicRef = useRef<string | null>(null);
+  const [hasMnemonic, setHasMnemonic] = useState(false);
+
+  function clearMnemonic() {
+    mnemonicRef.current = null;
+    setHasMnemonic(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      mnemonicRef.current = null;
+    };
+  }, []);
 
   function handleUnlocked(phrase: string) {
-    setMnemonic(phrase);
+    mnemonicRef.current = phrase;
+    setHasMnemonic(true);
     setStep("reveal");
   }
 
   function handleVerified() {
     markPhraseConfirmed(walletId);
+    clearMnemonic();
     setStep("done");
+  }
+
+  function handleClose() {
+    clearMnemonic();
+    onClose();
   }
 
   if (step === "done") {
@@ -61,23 +84,25 @@ export function ConfirmPhraseModal({
     );
   }
 
-  if (step === "verify" && mnemonic) {
+  const mnemonic = mnemonicRef.current;
+
+  if (step === "verify" && hasMnemonic && mnemonic) {
     return (
       <PhraseCheckModal
         mnemonic={mnemonic}
         onBack={() => setStep("reveal")}
         onVerified={handleVerified}
-        onClose={onClose}
+        onClose={handleClose}
       />
     );
   }
 
-  if (step === "reveal" && mnemonic) {
+  if (step === "reveal" && hasMnemonic && mnemonic) {
     return (
       <PhraseRevealModal
         mnemonic={mnemonic}
         onContinue={() => setStep("verify")}
-        onClose={onClose}
+        onClose={handleClose}
       />
     );
   }
@@ -88,7 +113,7 @@ export function ConfirmPhraseModal({
       walletId={walletId}
       walletAddress={walletAddress}
       onUnlocked={handleUnlocked}
-      onClose={onClose}
+      onClose={handleClose}
     />
   );
 }
@@ -110,9 +135,14 @@ function PasswordUnlockModal({
   onUnlocked: (mnemonic: string) => void;
   onClose: () => void;
 }) {
-  const [password, setPassword] = useState("");
+  const { value: password, setValue: setPassword, clear: clearPassword } = useSecretField();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleClose() {
+    clearPassword();
+    onClose();
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -121,18 +151,18 @@ function PasswordUnlockModal({
     setError(null);
     try {
       const { mnemonic } = await unlockBackup(token, walletId, password, walletAddress);
-      setPassword("");
+      clearPassword();
       onUnlocked(mnemonic);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not unlock the wallet.");
     } finally {
-      setPassword("");
+      clearPassword();
       setBusy(false);
     }
   }
 
   return (
-    <Modal title="View recovery phrase" onClose={onClose}>
+    <Modal title="View recovery phrase" onClose={handleClose}>
       <p className="text-sm text-muted">
         Enter your wallet password to decrypt and reveal the recovery phrase.
       </p>
@@ -153,7 +183,7 @@ function PasswordUnlockModal({
           </p>
         )}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="text-sm text-muted hover:text-foreground">
+          <button type="button" onClick={handleClose} className="text-sm text-muted hover:text-foreground">
             Cancel
           </button>
           <button
@@ -186,13 +216,21 @@ function PhraseRevealModal({
   const [visible, setVisible] = useState(false);
   const [acked, setAcked] = useState(false);
 
-  // Re-blur when the tab loses focus (screen-share / idle protection).
+  // Re-blur when the tab is hidden or the window loses focus
+  // (screen-share / shoulder-surf / idle protection).
   useEffect(() => {
     function onVisibility() {
       if (document.visibilityState === "hidden") setVisible(false);
     }
+    function onBlur() {
+      setVisible(false);
+    }
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onBlur);
+    };
   }, []);
 
   return (

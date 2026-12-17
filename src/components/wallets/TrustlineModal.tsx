@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Modal } from "@/components/dashboard/Modal";
+import { useSecretField } from "@/lib/hooks/useSecretField";
 import { SecretInput } from "@/components/ui/SecretInput";
 import { explorerAccountUrl, explorerTxUrl, network } from "@/lib/network";
 import {
@@ -38,7 +39,7 @@ export function TrustlineModal({
 }) {
   const passwordId = useId();
   const errorId = useId();
-  const [password, setPassword] = useState("");
+  const { value: password, setValue: setPassword, clear: clearPassword } = useSecretField();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signingInfo, setSigningInfo] = useState<SigningInfo | null>(null);
@@ -101,15 +102,25 @@ export function TrustlineModal({
       toast.error(message);
     } finally {
       // The password is only needed for the instant of signing; never keep it around.
-      setPassword("");
+      clearPassword();
       setSubmitting(false);
     }
+  }
+
+  function handleClose() {
+    clearPassword();
+    onClose();
+  }
+
+  function handleDone() {
+    clearPassword();
+    onDone();
   }
 
   if (result) {
     const ok = result.status === "confirmed";
     return (
-      <Modal title="USDC trustline" onClose={onDone}>
+      <Modal title="USDC trustline" onClose={handleDone}>
         <div className="text-center" role="status">
           <p className={`text-3xl ${ok ? "text-burgundy-bright" : "text-warning"}`}>
             <span aria-hidden="true">{ok ? "✓" : "!"}</span>
@@ -138,7 +149,7 @@ export function TrustlineModal({
             </a>
           )}
           <button
-            onClick={onDone}
+            onClick={handleDone}
             className="mt-6 w-full rounded-lg glass-btn-primary py-2.5 text-sm font-semibold"
           >
             Done
@@ -149,7 +160,7 @@ export function TrustlineModal({
   }
 
   return (
-    <Modal title="Add USDC trustline" onClose={onClose}>
+    <Modal title="Add USDC trustline" onClose={handleClose}>
       <p className="text-sm text-muted">
         Establishing a trustline lets this master wallet hold and receive{" "}
         <span className="text-foreground">USDC</span> on Stellar. It costs a small XLM base

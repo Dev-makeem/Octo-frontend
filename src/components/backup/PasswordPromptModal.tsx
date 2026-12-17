@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/dashboard/Modal";
+import { useSecretField } from "@/hooks/useSecretField";
 import { SecretInput } from "@/components/ui/SecretInput";
 
 /** Masked wallet-password prompt (replaces window.prompt). The password is cleared from state
@@ -19,9 +20,14 @@ export function PasswordPromptModal({
   onSubmit: (password: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [password, setPassword] = useState("");
+  const { value: password, setValue: setPassword, clear: clearPassword } = useSecretField();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleClose() {
+    clearPassword();
+    onClose();
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,20 +35,22 @@ export function PasswordPromptModal({
       setError("Enter your wallet password.");
       return;
     }
+    const secret = password;
+    clearPassword();
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(password);
+      await onSubmit(secret);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not verify the password.");
     } finally {
-      setPassword("");
+      clearPassword();
       setBusy(false);
     }
   }
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={handleClose}>
       <form onSubmit={submit}>
         {description && <p className="text-sm text-muted">{description}</p>}
         <SecretInput
@@ -60,7 +68,7 @@ export function PasswordPromptModal({
           </p>
         )}
         <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="text-sm text-muted hover:text-foreground">
+          <button type="button" onClick={handleClose} className="text-sm text-muted hover:text-foreground">
             Cancel
           </button>
           <button

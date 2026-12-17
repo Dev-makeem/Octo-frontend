@@ -27,7 +27,6 @@ export type WithdrawState = {
   amount: string;
   memo: string;
   memoType: "text" | "id";
-  password: string;
   selectedKey: string;
 
   // review / signing
@@ -55,7 +54,6 @@ export type WithdrawAction =
   | { type: "SET_AMOUNT"; value: string }
   | { type: "SET_MEMO"; value: string }
   | { type: "SET_MEMO_TYPE"; value: "text" | "id" }
-  | { type: "SET_PASSWORD"; value: string }
   | { type: "SET_SELECTED_KEY"; value: string }
   | { type: "SET_ERROR"; value: string | null }
   | { type: "GO_TO_REVIEW"; createsAccount: boolean; reviewedAmount: string }
@@ -80,7 +78,6 @@ export const initialWithdrawState: WithdrawState = {
   amount: "",
   memo: "",
   memoType: "text",
-  password: "",
   selectedKey: "",
   createsAccount: false,
   reviewedAmount: null,
@@ -108,8 +105,6 @@ export function withdrawReducer(
       return { ...state, memo: action.value };
     case "SET_MEMO_TYPE":
       return { ...state, memoType: action.value };
-    case "SET_PASSWORD":
-      return { ...state, password: action.value };
     case "SET_SELECTED_KEY":
       return { ...state, selectedKey: action.value };
     case "SET_ERROR":
