@@ -28,6 +28,13 @@ export const metadata: Metadata = {
     "Octo is Wallet-as-a-Service for stablecoins on Stellar: master wallets, dedicated deposit addresses, real-time deposits, and withdrawals — all from one API.",
 };
 
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6fafb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0506" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
